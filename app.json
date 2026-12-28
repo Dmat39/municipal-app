@@ -1,0 +1,66 @@
+{
+  "expo": {
+    "name": "SJL Municipal",
+    "slug": "sjl-municipal",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "sjl-municipal",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "splash": {
+      "image": "./assets/icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FFFFFF"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "pe.gob.sjl.municipal",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "pe.gob.sjl.municipal",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon-android.png",
+        "backgroundColor": "#FFFFFF"
+      }
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-font",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "SJL Municipal necesita tu ubicación para indicar dónde ocurre la incidencia."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "SJL Municipal necesita tus fotos para adjuntarlas como evidencia.",
+          "cameraPermission": "SJL Municipal necesita la cámara para tomar fotos o videos de la incidencia.",
+          "microphonePermission": "SJL Municipal necesita el micrófono para grabar video y notas de voz."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "SJL Municipal necesita el micrófono para grabar notas de voz."
+        }
+      ],
+      "expo-asset"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "updates": {
+      "enabled": false
+    }
+  }
+}
