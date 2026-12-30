@@ -20,6 +20,7 @@ import { Adjunto, apiRegistrar, mensajeError, NuevoRegistro, sinSenal, Urgencia 
 import { Caso, recordarCaso } from '../services/storage';
 import { avisar } from '../utils/avisar';
 import { volver } from '../utils/volver';
+import { reducirFoto } from '../utils/reducirFoto';
 
 // Los mismos límites que aplica el backend
 const MAX_FOTOS = 4;
@@ -103,16 +104,21 @@ export default function Registrar() {
   const hayVideo = evidencias.some((e) => e.esVideo);
   const caben = hayVideo ? 0 : MAX_FOTOS - evidencias.length;
 
-  const agregar = (assets: ImagePicker.ImagePickerAsset[]) => {
-    const nuevas = assets.flatMap((a): Evidencia[] => {
+  const agregar = async (assets: ImagePicker.ImagePickerAsset[]) => {
+    const nuevas: Evidencia[] = [];
+    for (const a of assets) {
       const esVideo = a.type === 'video';
       if (esVideo && (a.duration ?? 0) > (MAX_VIDEO_SEG + 0.5) * 1000) {
         avisar('Video muy largo', `Puede durar hasta ${MAX_VIDEO_SEG} segundos.`);
-        return [];
+        continue;
       }
+      const reducida = esVideo ? null : await reducirFoto(a);
       const ext = (a.fileName?.split('.').pop() || (esVideo ? 'mp4' : 'jpg')).toLowerCase();
-      return [{ uri: a.uri, name: a.fileName || `evidencia-${Date.now()}.${ext}`, type: a.mimeType || (esVideo ? 'video/mp4' : 'image/jpeg'), esVideo }];
-    });
+      nuevas.push(reducida
+        ? { uri: reducida, name: `evidencia-${Date.now()}-${nuevas.length}.jpg`, type: 'image/jpeg', esVideo }
+        : { uri: a.uri, name: a.fileName || `evidencia-${Date.now()}.${ext}`, type: a.mimeType || (esVideo ? 'video/mp4' : 'image/jpeg'), esVideo });
+    }
+    if (!nuevas.length) return;
     const video = nuevas.find((n) => n.esVideo);
     if (video && (evidencias.length || nuevas.length > 1)) avisar('Solo el video', `Puedes adjuntar ${MAX_FOTOS} fotos o 1 video, no ambos.`);
     setEvidencias((previas) => (video ? [video] : [...previas, ...nuevas].slice(0, MAX_FOTOS)));

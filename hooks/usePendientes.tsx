@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import { AxiosError } from 'axios';
-import { apiRegistrar, mensajeError, NuevoRegistro } from '../services/api';
+import { apiRegistrar, ESPERA_PENDIENTE_MS, mensajeError, NuevoRegistro } from '../services/api';
 import { actualizarEnvio, archivosDe, borrarEnvio, guardarEnvio, listarEnvios } from '../services/almacen';
 import type { Pendiente } from '../services/pendientes';
 import { useAuth } from './useAuth';
@@ -44,7 +44,7 @@ export function PendientesProvider({ children }: { children: React.ReactNode }) 
       for (const p of porEnviar) {
         const { dni: _dni, guardadoEn, rechazo, ...registro } = p;
         try {
-          await apiRegistrar({ ...registro, ...(await archivosDe(p.envioId)) });
+          await apiRegistrar({ ...registro, ...(await archivosDe(p.envioId)) }, ESPERA_PENDIENTE_MS);
           await borrarEnvio(p.envioId);
         } catch (e) {
           const estado = e instanceof AxiosError ? e.response?.status : undefined;

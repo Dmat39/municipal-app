@@ -43,24 +43,14 @@ export function useLocation() {
     }
 
     try {
-      // Nivel 1: GPS preciso (8 s timeout)
-      let posicion = await raceTimeout(
-        Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
-        8_000,
-      );
-
-      // Nivel 2: GPS + red (5 s timeout)
-      if (!posicion) {
-        posicion = await raceTimeout(
-          Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
-          5_000,
-        );
-      }
-
-      // Nivel 3: última posición conocida (≤ 2 min de antigüedad)
-      if (!posicion) {
-        posicion = await Location.getLastKnownPositionAsync({ maxAge: 2 * 60_000 });
-      }
+      // A la vez, para no sumar esperas: si el GPS preciso no llega en 8 s, la de red suele estar lista
+      const pedir = (accuracy: Location.Accuracy, ms: number) =>
+        raceTimeout(Location.getCurrentPositionAsync({ accuracy }), ms).catch(() => null);
+      const porRed = pedir(Location.Accuracy.Balanced, 13_000);
+      const posicion = (await pedir(Location.Accuracy.High, 8_000))
+        ?? (await porRed)
+        // Última posición conocida (≤ 2 min de antigüedad)
+        ?? (await Location.getLastKnownPositionAsync({ maxAge: 2 * 60_000 }));
 
       if (!posicion) throw new Error('Sin ubicación disponible');
 
