@@ -27,6 +27,7 @@ function Navegacion() {
         <Stack.Protected guard={!!sesion && !sesion.passwordTemporal}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="registrar" options={{ animation: 'slide_from_right' }} />
+          <Stack.Screen name="registro/[id]" options={{ animation: 'slide_from_right' }} />
         </Stack.Protected>
         <Stack.Protected guard={!!sesion?.passwordTemporal}>
           <Stack.Screen name="cambiar-password" />

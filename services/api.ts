@@ -121,7 +121,10 @@ export interface Registro {
   codigoIncidencia: string | null;
 }
 
-export async function apiRegistrar({ evidencias, audio, ...campos }: NuevoRegistro): Promise<Registro> {
+/** Con señal lenta un video tarda minutos. En pantalla no se espera tanto: pasa a pendientes y se envía desde ahí. */
+export const ESPERA_PENDIENTE_MS = 5 * 60_000;
+
+export async function apiRegistrar({ evidencias, audio, ...campos }: NuevoRegistro, timeout = 60_000): Promise<Registro> {
   const form = new FormData();
   for (const [k, v] of Object.entries(campos)) if (v !== undefined && v !== '') form.append(k, String(v));
   // En el celular FormData acepta { uri, name, type }; en web hace falta el Blob
@@ -131,10 +134,28 @@ export async function apiRegistrar({ evidencias, audio, ...campos }: NuevoRegist
       : form.append(campo, a as unknown as Blob);
   for (const e of evidencias) await adjuntar('evidencias', e);
   if (audio) await adjuntar('audio', audio);
-  return (await api.post<Registro>('/reportes', form, { headers: { 'Content-Type': 'multipart/form-data' } })).data;
+  return (await api.post<Registro>('/reportes', form, { headers: { 'Content-Type': 'multipart/form-data' }, timeout })).data;
 }
 
-export const apiMisRegistros = async () => (await api.get<Registro[]>('/reportes/my', { timeout: 15_000 })).data;
+export const REGISTROS_POR_CARGA = 30;
+/** Del más nuevo al más antiguo; con `antes`, los anteriores a ese */
+export const apiMisRegistros = async (antes?: number) =>
+  (await api.get<Registro[]>('/reportes/my', { params: { limite: REGISTROS_POR_CARGA, antes }, timeout: 15_000 })).data;
+
+export interface Archivo { id: number; tipo: 'FOTO' | 'VIDEO' | 'AUDIO'; url: string }
+export interface RegistroDetalle extends Registro {
+  lat: number;
+  lng: number;
+  ocurridoEn: string | null;
+  updatedAt: string;
+  /** Por qué la central lo cerró sin código */
+  motivoCierre: string | null;
+  archivos: Archivo[];
+}
+export async function apiMiRegistro(id: string): Promise<RegistroDetalle> {
+  const { data } = await api.get<RegistroDetalle>(`/reportes/my/${encodeURIComponent(id)}`, { timeout: 15_000 });
+  return { ...data, archivos: data.archivos.map((a) => ({ ...a, url: API_URL + a.url })) };
+}
 
 export interface TipoCaso { tipo: string; subtipos: string[] }
 /** Sin señal vale la última lista recibida. */

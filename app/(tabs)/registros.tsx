@@ -1,6 +1,6 @@
-import { useCallback, useState } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { EstadoPantalla, ScreenHeader } from '../../components/Pantalla';
@@ -10,7 +10,7 @@ import { ESTADOS, nombreCaso } from '../../constants/casos';
 import { CATEGORIAS, colorCategoria, tarjetaDe } from '../../constants/categorias';
 import { ThemeColorsType } from '../../constants/colors';
 import { useTheme } from '../../contexts/ThemeContext';
-import { apiMisRegistros, mensajeError, Registro } from '../../services/api';
+import { apiMisRegistros, mensajeError, Registro, REGISTROS_POR_CARGA } from '../../services/api';
 
 const fecha = (iso: string) =>
   new Date(iso).toLocaleString('es-PE', { timeZone: 'America/Lima', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
@@ -23,15 +23,40 @@ export default function Registros() {
   const [error, setError] = useState<string | null>(null);
   const [refrescando, setRefrescando] = useState(false);
 
+  const hayMas = useRef(true);
+  const cargandoMas = useRef(false);
+
   const { pendientes } = usePendientes();
   const cargar = useCallback(async () => {
     try {
-      setLista(await apiMisRegistros());
+      const nuevos = await apiMisRegistros();
+      const ultimo = nuevos[nuevos.length - 1]?.id;
+      const llena = nuevos.length === REGISTROS_POR_CARGA;
+      setLista((previa) => {
+        // Lo más antiguo que ya se había cargado se conserva, si continúa donde termina lo nuevo
+        const continua = llena && previa?.some((r) => r.id === ultimo);
+        if (!continua) hayMas.current = llena;
+        return continua ? [...nuevos, ...previa!.filter((r) => r.id < ultimo)] : nuevos;
+      });
       setError(null);
     } catch (e) {
       setError(mensajeError(e));
     }
   }, []);
+  const cargarMas = async () => {
+    if (!lista?.length || !hayMas.current || cargandoMas.current) return;
+    cargandoMas.current = true;
+    try {
+      const ultimo = lista[lista.length - 1].id;
+      const anteriores = await apiMisRegistros(ultimo);
+      hayMas.current = anteriores.length === REGISTROS_POR_CARGA;
+      setLista((previa) => [...(previa ?? []).filter((r) => r.id >= ultimo), ...anteriores]);
+    } catch (e) {
+      setError(mensajeError(e));
+    } finally {
+      cargandoMas.current = false;
+    }
+  };
   // También cuando se envía algo guardado, para que aparezca en la lista
   useFocusEffect(useCallback(() => { cargar(); }, [cargar, pendientes.length]));
 
@@ -47,6 +72,8 @@ export default function Registros() {
         <FlatList
           data={lista}
           keyExtractor={(r) => String(r.id)}
+          onEndReached={cargarMas}
+          onEndReachedThreshold={0.6}
           contentContainerStyle={[styles.lista, { paddingBottom: insets.bottom + 100 }]}
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={refrescando} onRefresh={async () => { setRefrescando(true); await cargar(); setRefrescando(false); }} tintColor={theme.accion} colors={[theme.accion]} />}
@@ -57,7 +84,7 @@ export default function Registros() {
             const color = isDark ? e.oscuro : e.claro;
             const paleta = colorCategoria(r.categoria, isDark);
             return (
-              <View style={styles.card}>
+              <TouchableOpacity accessibilityRole="button" accessibilityHint="Ver el detalle" activeOpacity={0.75} style={styles.card} onPress={() => router.push(`/registro/${r.id}`)}>
                 <View style={[styles.icono, { backgroundColor: paleta.tinte }]}>
                   <MaterialCommunityIcons name={(tarjetaDe(r.subtipo)?.subtema.icono ?? 'clipboard-text-outline') as any} size={24} color={paleta.icono} />
                 </View>
@@ -79,7 +106,8 @@ export default function Registros() {
                     </View>
                   )}
                 </View>
-              </View>
+                <MaterialCommunityIcons name="chevron-right" size={22} color={theme.textoSecundario} style={{ alignSelf: 'center' }} />
+              </TouchableOpacity>
             );
           }}
         />
