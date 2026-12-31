@@ -67,7 +67,7 @@ function Video({ url }: { url: string }) {
 const reloj = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 function Voz({ url }: { url: string }) {
-  const { theme, isDark } = useTheme();
+  const { theme } = useTheme();
   const player = useAudioPlayer({ uri: url });
   const estado = useAudioPlayerStatus(player);
   // Las notas grabadas en el navegador no dicen cuánto duran
@@ -78,7 +78,7 @@ function Voz({ url }: { url: string }) {
     player.play();
   };
   return (
-    <View style={[styles.voz, { borderColor: isDark ? 'rgba(74,222,128,0.25)' : 'rgba(21,128,61,0.2)', backgroundColor: isDark ? 'rgba(22,163,74,0.08)' : '#F0F7F2' }]}>
+    <View style={[styles.voz, { borderColor: theme.acentoBorde, backgroundColor: theme.acentoSuave }]}>
       <TouchableOpacity accessibilityRole="button" accessibilityLabel={estado.playing ? 'Pausar nota de voz' : 'Escuchar nota de voz'} style={[styles.play, { backgroundColor: theme.accion }]} onPress={tocar}>
         <MaterialCommunityIcons name={estado.playing ? 'pause' : 'play'} size={26} color="#FFFFFF" />
       </TouchableOpacity>

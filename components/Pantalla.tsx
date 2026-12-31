@@ -1,26 +1,38 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
+import { SOMBRA } from '../constants/colors';
 import { useTheme } from '../contexts/ThemeContext';
 
-/** Alto de la fila del encabezado. Coincide con los botones globales (menú y tema). */
-export const HEADER_ALTO = 64;
-
-/**
- * Encabezado de pantalla con título centrado. Los botones de menú (izquierda)
- * y de tema (derecha) son globales y se dibujan encima, por eso se deja margen.
- */
-export function ScreenHeader({ titulo, children }: { titulo: string; children?: React.ReactNode }) {
+/** Encabezado de las pantallas interiores. Es transparente: detrás se ven los rombos del fondo. */
+export function ScreenHeader({ titulo, sub, icono, onVolver }: {
+  titulo: string;
+  sub?: string;
+  icono?: { nombre: string; color: string; fondo: string };
+  onVolver?: () => void;
+}) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.header, { paddingTop: insets.top, borderBottomColor: theme.borde, backgroundColor: theme.fondo }]}>
+    <View style={{ paddingTop: insets.top, borderBottomWidth: 1, borderBottomColor: theme.borde }}>
       <View style={styles.headerFila}>
-        <Text style={[styles.headerTitulo, { color: theme.secundario }]} numberOfLines={1}>{titulo}</Text>
+        {onVolver && (
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Volver" style={[styles.volver, { backgroundColor: theme.fondoTarjeta }]} onPress={onVolver} hitSlop={8}>
+            <MaterialCommunityIcons name="arrow-left" size={24} color={theme.secundario} />
+          </TouchableOpacity>
+        )}
+        {icono && (
+          <View style={[styles.headerIcono, { backgroundColor: icono.fondo }]}>
+            <MaterialCommunityIcons name={icono.nombre as any} size={24} color={icono.color} />
+          </View>
+        )}
+        <View style={{ flex: 1 }}>
+          <Text accessibilityRole="header" style={[onVolver ? styles.headerTituloChico : styles.headerTitulo, { color: theme.secundario }]} numberOfLines={onVolver ? 2 : 1}>{titulo}</Text>
+          {sub && <Text style={[styles.headerSub, { color: theme.textoSecundario }]} numberOfLines={1}>{sub}</Text>}
+        </View>
       </View>
-      {children}
     </View>
   );
 }
@@ -42,12 +54,12 @@ export function EstadoPantalla({
       <View style={[styles.estadoIcono, {
         backgroundColor: esError
           ? (isDark ? 'rgba(220,53,69,0.15)' : '#FDECEE')
-          : (isDark ? 'rgba(22,163,74,0.12)' : '#EAF5EE'),
+          : theme.acentoSuave,
       }]}>
         <MaterialCommunityIcons
           name={icono as any}
           size={38}
-          color={esError ? theme.error : (isDark ? '#4ADE80' : theme.accionOscuro)}
+          color={esError ? theme.error : theme.acento}
         />
       </View>
       <Text style={[styles.estadoTitulo, { color: theme.texto }]}>{titulo}</Text>
@@ -70,15 +82,12 @@ export function EstadoPantalla({
 }
 
 const styles = StyleSheet.create({
-  header: { borderBottomWidth: 1, zIndex: 5 },
-  headerFila: {
-    height: HEADER_ALTO,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 72,
-    marginTop: Platform.OS === 'android' ? 0 : -6,
-  },
-  headerTitulo: { fontSize: 22, fontFamily: 'Outfit_900Black', letterSpacing: -0.3 },
+  headerFila: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 8 },
+  volver: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', ...SOMBRA },
+  headerIcono: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  headerTitulo: { textAlign: 'center', fontSize: 25, fontFamily: 'Outfit_900Black', letterSpacing: -0.5 },
+  headerTituloChico: { fontSize: 19, lineHeight: 23, fontFamily: 'Outfit_700Bold' },
+  headerSub: { fontSize: 13, fontFamily: 'Outfit_500Medium', marginTop: 1 },
 
   estado: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingBottom: 90 },
   estadoIcono: {

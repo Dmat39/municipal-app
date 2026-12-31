@@ -164,7 +164,7 @@ function Grabadora({ audio, onChange }: Props) {
   // ── Vacío ──
   return (
     <TouchableOpacity style={styles.caja} activeOpacity={0.8} onPress={iniciar}>
-      <MaterialCommunityIcons name="microphone-outline" size={36} color={theme.textoSecundario} />
+      <MaterialCommunityIcons name="microphone-outline" size={34} color={theme.acento} />
       <Text style={styles.cajaTitulo}>Grabar nota de voz</Text>
       <Text style={styles.cajaSub}>Máximo 30 segundos</Text>
     </TouchableOpacity>
@@ -192,37 +192,37 @@ const useStyles = (theme: ThemeColorsType, isDark: boolean) => StyleSheet.create
     borderRadius: 16,
     borderWidth: 1.5,
     borderStyle: 'dashed',
-    borderColor: isDark ? 'rgba(96,165,250,0.3)' : 'rgba(0,56,118,0.3)',
-    backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : '#FAFBFD',
+    borderColor: theme.acentoBorde,
+    backgroundColor: theme.fondo,
   },
   cajaGrabando: {
     borderStyle: 'solid',
-    borderColor: theme.primario,
-    backgroundColor: isDark ? 'rgba(200,16,46,0.08)' : '#FFF5F6',
+    borderColor: theme.error,
+    backgroundColor: isDark ? 'rgba(220,53,69,0.12)' : '#FDECEE',
   },
   cajaTitulo: { marginTop: 8, fontSize: 16, fontFamily: 'Outfit_500Medium', color: theme.texto },
   cajaSub: { marginTop: 3, fontSize: 13, fontFamily: 'Outfit_500Medium', color: theme.textoSecundario, textAlign: 'center' },
 
   filaGrabando: { flexDirection: 'row', alignItems: 'center' },
-  puntoRojo: { width: 12, height: 12, borderRadius: 6, backgroundColor: theme.primario, marginRight: 10 },
+  puntoRojo: { width: 12, height: 12, borderRadius: 6, backgroundColor: theme.error, marginRight: 10 },
   tiempo: { fontSize: 26, fontFamily: 'Outfit_700Bold', color: theme.texto },
   tiempoMax: { fontSize: 16, fontFamily: 'Outfit_500Medium', color: theme.textoSecundario },
   barra: {
     width: '100%', height: 6, borderRadius: 3, marginVertical: 14,
     backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.07)', overflow: 'hidden',
   },
-  barraLlena: { height: '100%', backgroundColor: theme.primario, borderRadius: 3 },
+  barraLlena: { height: '100%', backgroundColor: theme.error, borderRadius: 3 },
   btnDetener: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
-    backgroundColor: theme.primario, paddingVertical: 10, paddingHorizontal: 22, borderRadius: 14,
+    backgroundColor: theme.error, paddingVertical: 10, paddingHorizontal: 22, borderRadius: 14,
   },
   btnDetenerTexto: { color: '#FFFFFF', fontSize: 15, fontFamily: 'Outfit_700Bold' },
 
   grabado: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
     padding: 12, borderRadius: 16, borderWidth: 1,
-    borderColor: isDark ? 'rgba(96,165,250,0.25)' : 'rgba(0,56,118,0.2)',
-    backgroundColor: isDark ? 'rgba(59,130,246,0.08)' : '#EEF5FC',
+    borderColor: theme.acentoBorde,
+    backgroundColor: theme.acentoSuave,
   },
   btnPlay: {
     width: 46, height: 46, borderRadius: 23,

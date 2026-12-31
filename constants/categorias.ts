@@ -13,6 +13,7 @@ export type CategoriaKey = Urgencia;
 export interface Subtema {
   key: string;
   titulo: string;   // nombre corto que ve el vecino
+  corto?: string;   // solo en la tarjeta de inicio, para que entre en una línea
   icono: string;    // nombre de MaterialCommunityIcons
   tipo: string;     // tipo de caso oficial
   subtipo: string;  // subtipo de caso oficial
@@ -55,12 +56,12 @@ export const CATEGORIAS: Categoria[] = [
         subtipo: 'Presunto robo a personas (celulares, mochilas, carteras, billeteras, relojes, joyas y otros)',
       },
       {
-        key: 'agresion', titulo: 'Agresión con heridos', icono: 'account-injury',
+        key: 'agresion', titulo: 'Agresión con heridos', corto: 'Agresión', icono: 'account-injury',
         tipo: T.VIDA_SALUD,
         subtipo: 'Presuntas lesiones leves y graves',
       },
       {
-        key: 'accidente', titulo: 'Accidente de tránsito', icono: 'car-emergency',
+        key: 'accidente', titulo: 'Accidente de tránsito', corto: 'Accidente', icono: 'car-emergency',
         tipo: T.TRANSITO,
         subtipo: 'Presunto choque',
       },
@@ -70,12 +71,12 @@ export const CATEGORIAS: Categoria[] = [
         subtipo: 'Incendios',
       },
       {
-        key: 'rescate', titulo: 'Rescate de personas', icono: 'ambulance',
+        key: 'rescate', titulo: 'Rescate de personas', corto: 'Rescate', icono: 'ambulance',
         tipo: T.AYUDA,
         subtipo: 'Rescate y auxilio de personas',
       },
       {
-        key: 'desaparecida', titulo: 'Persona desaparecida', icono: 'account-search',
+        key: 'desaparecida', titulo: 'Persona desaparecida', corto: 'Desaparecidos', icono: 'account-search',
         tipo: T.AYUDA,
         subtipo: 'Personas extraviadas, desaparecidas y desorientadas',
       },
@@ -88,7 +89,7 @@ export const CATEGORIAS: Categoria[] = [
     icono: 'alert',
     subtemas: [
       {
-        key: 'alcohol-drogas', titulo: 'Consumo de alcohol o drogas', icono: 'liquor',
+        key: 'alcohol-drogas', titulo: 'Consumo de alcohol o drogas', corto: 'Alcohol o drogas', icono: 'liquor',
         tipo: T.BUENAS_COSTUMBRES,
         subtipo: 'Presunto consumo de alcohol o drogas perturbando la tranquilidad o seguridad de las personas o suministrarlo a menores de edad',
       },
@@ -98,7 +99,7 @@ export const CATEGORIAS: Categoria[] = [
         subtipo: 'Ruidos molestos',
       },
       {
-        key: 'sospechoso', titulo: 'Persona sospechosa', icono: 'incognito',
+        key: 'sospechoso', titulo: 'Persona sospechosa', corto: 'Sospechoso', icono: 'incognito',
         tipo: T.TRANQUILIDAD_ORDEN,
         subtipo: 'Presuntas personas en actitud sospechosa',
       },
@@ -113,7 +114,7 @@ export const CATEGORIAS: Categoria[] = [
         subtipo: 'Presunta mordedura canina, patada de caballo o lesión de animal doméstico',
       },
       {
-        key: 'poste-caido', titulo: 'Poste, cable o árbol caído', icono: 'transmission-tower',
+        key: 'poste-caido', titulo: 'Poste, cable o árbol caído', corto: 'Poste o árbol', icono: 'transmission-tower',
         tipo: T.INFRAESTRUCTURA,
         subtipo: 'Caída de postes, cables, árboles u otros',
       },
@@ -126,22 +127,22 @@ export const CATEGORIAS: Categoria[] = [
     icono: 'dots-horizontal-circle',
     subtemas: [
       {
-        key: 'comercio-ambulatorio', titulo: 'Comercio ambulatorio', icono: 'cart-variant',
+        key: 'comercio-ambulatorio', titulo: 'Comercio ambulatorio', corto: 'Ambulantes', icono: 'cart-variant',
         tipo: T.ORDENANZAS,
         subtipo: 'Comercio en vía pública no autorizado',
       },
       {
-        key: 'obstruccion', titulo: 'Vereda o pista obstruida', icono: 'traffic-cone',
+        key: 'obstruccion', titulo: 'Vereda o pista obstruida', corto: 'Vía obstruida', icono: 'traffic-cone',
         tipo: T.ORDENANZAS,
         subtipo: 'Obstrucción de calzada, vereda y otros, sin indicar vía alterna / sin señalización / sin medidas de seguridad (construcciones o reparaciones)',
       },
       {
-        key: 'mal-estacionado', titulo: 'Vehículo mal estacionado', icono: 'parking',
+        key: 'mal-estacionado', titulo: 'Vehículo mal estacionado', corto: 'Mal estacionado', icono: 'parking',
         tipo: T.TRANSITO,
         subtipo: 'Vehículos estacionados en zona prohibida',
       },
       {
-        key: 'basura', titulo: 'Basura o quema de basura', icono: 'trash-can',
+        key: 'basura', titulo: 'Basura o quema de basura', corto: 'Basura o quema', icono: 'trash-can',
         tipo: T.SEG_PUBLICA,
         subtipo: 'Arrojo de basura o quemarla causando molestias',
       },
@@ -151,7 +152,7 @@ export const CATEGORIAS: Categoria[] = [
         subtipo: 'Aniegos y/o problemas de desagüe',
       },
       {
-        key: 'sin-iluminacion', titulo: 'Parque o calle sin luz', icono: 'lightbulb-off-outline',
+        key: 'sin-iluminacion', titulo: 'Parque o calle sin luz', corto: 'Sin alumbrado', icono: 'lightbulb-off-outline',
         tipo: T.ESPACIOS,
         subtipo: 'Parques y calles sin iluminación o deficiente',
       },
@@ -162,7 +163,7 @@ export const CATEGORIAS: Categoria[] = [
       },
       {
         // Sin tipo oficial: lo define el validador en CECOM
-        key: 'otro', titulo: 'Otro / No estoy seguro', icono: 'help-circle-outline',
+        key: 'otro', titulo: 'Otro / No estoy seguro', corto: 'Otro caso', icono: 'help-circle-outline',
         tipo: 'Por definir',
         subtipo: 'Por definir',
       },
@@ -184,18 +185,18 @@ export function tarjetaDe(subtipo: string): { categoria: Categoria; subtema: Sub
 
 
 // ── Colores por categoría ────────────────────────────────────────────────────
-// Emergencias en rojo, Urgencias en ámbar y Otros reportes en el verde de la app.
+// Emergencias en rojo, Urgencias en ámbar y Otros reportes en verde.
 
 const BASE_COLOR: Record<CategoriaKey, {
   rgb: string;      // "r,g,b" del tono principal (para transparencias)
   solido: string;   // fondo de la pastilla seleccionada (texto blanco encima)
   icono: string;    // ícono en modo claro
   iconoOscuro: string; // ícono en modo oscuro
-  fondoClaro: string;  // fondo de la ilustración en modo claro
+  fondoClaro: string;  // fondo de la tarjeta en modo claro
 }> = {
-  emergencia: { rgb: '220,38,38', solido: '#DC2626', icono: '#B91C1C', iconoOscuro: '#F87171', fondoClaro: '#FDF2F2' },
-  incidente:  { rgb: '217,119,6', solido: '#D97706', icono: '#B45309', iconoOscuro: '#FBBF24', fondoClaro: '#FEF7EC' },
-  otros:      { rgb: '22,163,74', solido: '#16A34A', icono: '#15803D', iconoOscuro: '#4ADE80', fondoClaro: '#F0F7F2' },
+  emergencia: { rgb: '220,38,38', solido: '#DC2626', icono: '#B91C1C', iconoOscuro: '#F87171', fondoClaro: '#FCEBEC' },
+  incidente:  { rgb: '217,119,6', solido: '#B45309', icono: '#B45309', iconoOscuro: '#FBBF24', fondoClaro: '#FDF3E4' },
+  otros:      { rgb: '22,163,74', solido: '#15803D', icono: '#15803D', iconoOscuro: '#4ADE80', fondoClaro: '#EAF6EE' },
 };
 
 export function colorCategoria(key: CategoriaKey, oscuro: boolean) {
@@ -204,11 +205,8 @@ export function colorCategoria(key: CategoriaKey, oscuro: boolean) {
   return {
     solido: b.solido,
     icono: oscuro ? b.iconoOscuro : b.icono,
-    bordeTarjeta: oscuro ? a(0.22) : a(0.2),
-    fondoIlustracion: oscuro ? a(0.08) : b.fondoClaro,
-    aro: oscuro ? a(0.09) : a(0.07),
-    circulo: oscuro ? a(0.16) : '#FFFFFF',
-    bordeCirculo: oscuro ? a(0.25) : a(0.14),
+    bordeTarjeta: oscuro ? a(0.35) : a(0.28),
+    fondoTarjeta: oscuro ? a(0.13) : b.fondoClaro,
     tinte: oscuro ? a(0.16) : a(0.1), // fondo suave para íconos pequeños
   };
 }

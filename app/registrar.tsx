@@ -2,13 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator, AppState, Image, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { usePreventRemove } from '@react-navigation/native';
+import { router, useLocalSearchParams, useNavigation } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
-import * as Location from 'expo-location';
 import { NotaDeVoz } from '../components/NotaDeVoz';
+import { ScreenHeader } from '../components/Pantalla';
+import { Rombos } from '../components/Portada';
 import { Aviso, Boton, Seccion } from '../components/ui';
 import { esSinClasificar, nombreCaso, SIN_CLASIFICAR, URGENCIAS } from '../constants/casos';
 import { CATEGORIAS, colorCategoria, tarjetaDe } from '../constants/categorias';
@@ -17,8 +19,9 @@ import { useTheme } from '../contexts/ThemeContext';
 import { useLocation } from '../hooks/useLocation';
 import { usePendientes } from '../hooks/usePendientes';
 import { Adjunto, apiRegistrar, mensajeError, NuevoRegistro, sinSenal, Urgencia } from '../services/api';
-import { Caso, recordarCaso } from '../services/storage';
+import type { Caso } from '../services/storage';
 import { avisar } from '../utils/avisar';
+import { direccionDe } from '../utils/direccion';
 import { volver } from '../utils/volver';
 import { reducirFoto } from '../utils/reducirFoto';
 
@@ -41,53 +44,53 @@ const nuevoId = () =>
 
 const textoHace = (m: number) => (m === 0 ? 'Ahora' : m < 60 ? `Hace ${m} min` : `Hace ${m / 60} h`);
 
-async function direccionDe(lat: number, lng: number): Promise<string> {
-  try {
-    const limite = new Promise<null>((r) => setTimeout(() => r(null), 4000));
-    const a = (await Promise.race([Location.reverseGeocodeAsync({ latitude: lat, longitude: lng }), limite]))?.[0];
-    const calle = a?.street ? [a.street, a.streetNumber].filter(Boolean).join(' ') : a?.name;
-    return [calle, a?.district ?? a?.city ?? a?.subregion].filter(Boolean).join(', ');
-  } catch {
-    return ''; // es solo referencial
-  }
-}
-
 /** Solo la ubicación es obligatoria. Lo demás lo completa o corrige el validador. */
 export default function Registrar() {
   const { theme, isDark } = useTheme();
-  const styles = useStyles(theme, isDark);
+  const styles = useStyles(theme);
   const insets = useSafeAreaInsets();
   const p = useLocalSearchParams<{ tipo?: string; subtipo?: string; urgencia?: Urgencia }>();
   const caso: Caso = p.tipo && p.subtipo ? { tipo: p.tipo, subtipo: p.subtipo } : SIN_CLASIFICAR;
   const { coordenadas, cargando: buscandoUbicacion, obtenerUbicacion } = useLocation();
   const [masDetalles, setMasDetalles] = useState(false);
+  const navigation = useNavigation();
   const [enviando, setEnviando] = useState(false);
   const [resultado, setResultado] = useState<'enviado' | 'guardado' | null>(null);
   const { guardar } = usePendientes();
   const [error, setError] = useState<string | null>(null);
 
-  const [urgencia, setUrgencia] = useState<Urgencia>(URGENCIAS.some((u) => u.key === p.urgencia) ? p.urgencia! : 'incidente');
+  // La define la tarjeta que tocó; el validador la corrige si hace falta
+  const urgencia: Urgencia = URGENCIAS.some((u) => u.key === p.urgencia) ? p.urgencia! : 'incidente';
   const [evidencias, setEvidencias] = useState<Evidencia[]>([]);
   const [nota, setNota] = useState('');
   const [audio, setAudio] = useState<Adjunto | null>(null);
   const [haceMin, setHaceMin] = useState(0);
   const [direccion, setDireccion] = useState('');
+  const [direccionEscrita, setDireccionEscrita] = useState(false);
+  const [buscandoDireccion, setBuscandoDireccion] = useState(false);
+  const vueltaUbicar = useRef(0);
   const envioId = useRef(nuevoId());
   const ubicadoEn = useRef(0);
   const ocupado = useRef(false);
 
   const ubicar = useCallback(async () => {
+    const vuelta = ++vueltaUbicar.current;
     setDireccion('');
+    setDireccionEscrita(false);
     const c = await obtenerUbicacion();
-    if (!c) return;
+    if (!c || vuelta !== vueltaUbicar.current) return;
     ubicadoEn.current = Date.now();
+    setBuscandoDireccion(true);
     const texto = await direccionDe(c.lat, c.lng);
+    if (vuelta !== vueltaUbicar.current) return;
+    setBuscandoDireccion(false);
+    // Si mientras tanto la escribió a mano, vale la suya
     if (texto) setDireccion((actual) => actual || texto);
   }, [obtenerUbicacion]);
 
   useEffect(() => { ubicar(); }, [ubicar]);
 
-  const vacio = !evidencias.length && !nota && !audio;
+  const vacio = !evidencias.length && !nota.trim() && !audio && !haceMin && !direccionEscrita;
   useEffect(() => {
     if (!vacio) return;
     const sub = AppState.addEventListener('change', (s) => {
@@ -95,6 +98,10 @@ export default function Registrar() {
     });
     return () => sub.remove();
   }, [vacio, ubicar]);
+
+  // Con algo llenado, volver (flecha, botón o gesto del celular) pregunta antes
+  const [salida, setSalida] = useState<Parameters<typeof navigation.dispatch>[0] | null>(null);
+  usePreventRemove(!vacio && !resultado, ({ data }) => setSalida(data.action));
 
   const faltaContexto = esSinClasificar(caso) && !evidencias.length && !audio && nota.trim().length < MIN_NOTA;
   const falta = faltaContexto ? 'Agrega una foto, un audio o escribe qué pasó'
@@ -163,8 +170,8 @@ export default function Registrar() {
         await guardar(registro);
         quedo = 'guardado';
       }
-      if (!esSinClasificar(caso)) recordarCaso(caso).catch(() => {});
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      setSalida(null);
       setResultado(quedo);
     } catch (e) {
       // Se conserva todo lo llenado y el mismo envioId: reintentar no lo duplica
@@ -187,51 +194,30 @@ export default function Registrar() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.fondo }}>
-      <SafeAreaView edges={['top']}>
-        <View style={styles.header}>
-          <TouchableOpacity accessibilityLabel="Volver" style={{ padding: 2 }} onPress={volver} hitSlop={10}>
-            <MaterialCommunityIcons name="arrow-left" size={26} color={theme.texto} />
-          </TouchableOpacity>
-          <View style={[styles.headerIcono, { backgroundColor: paleta.tinte }]}>
-            <MaterialCommunityIcons name={(tarjetaDe(caso.subtipo)?.subtema.icono ?? 'clipboard-text-outline') as any} size={24} color={paleta.icono} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.headerTitulo} numberOfLines={2}>{nombreCaso(caso.subtipo)}</Text>
-            <Text style={styles.headerSub}>{CATEGORIAS.find((c) => c.key === urgencia)!.titulo}</Text>
-          </View>
-        </View>
-      </SafeAreaView>
+      <Rombos esquina="arriba" suave />
+      <ScreenHeader
+        titulo={nombreCaso(caso.subtipo)}
+        sub={CATEGORIAS.find((c) => c.key === urgencia)!.titulo}
+        icono={{ nombre: tarjetaDe(caso.subtipo)?.subtema.icono ?? 'clipboard-text-outline', color: paleta.icono, fondo: paleta.tinte }}
+        onVolver={volver}
+      />
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-          <View style={styles.fila}>
-            {URGENCIAS.map((u) => (
-              <TouchableOpacity
-                key={u.key}
-                accessibilityRole="button"
-                accessibilityState={{ selected: urgencia === u.key }}
-                style={[chip(urgencia === u.key, colorCategoria(u.key, isDark).solido), styles.urgencia]}
-                onPress={() => setUrgencia(u.key)}
-              >
-                <Text style={chipTexto(urgencia === u.key)}>{u.texto}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
           <Seccion icono="map-marker-outline" titulo="Ubicación">
             <View style={styles.ubicacion}>
               <View style={[styles.ubicacionIcono, !buscandoUbicacion && !coordenadas && { backgroundColor: isDark ? 'rgba(220,53,69,0.15)' : '#FDECEE' }]}>
                 {buscandoUbicacion
-                  ? <ActivityIndicator color={theme.accion} />
-                  : <MaterialCommunityIcons name={coordenadas ? 'check-circle-outline' : 'map-marker-off-outline'} size={26} color={coordenadas ? theme.accion : theme.error} />}
+                  ? <ActivityIndicator color={theme.acento} />
+                  : <MaterialCommunityIcons name={coordenadas ? 'check-circle-outline' : 'map-marker-off-outline'} size={26} color={coordenadas ? theme.acento : theme.error} />}
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.ubicacionTitulo, !buscandoUbicacion && { color: coordenadas ? theme.accion : theme.error }]}>
+                <Text style={[styles.ubicacionTitulo, !buscandoUbicacion && { color: coordenadas ? theme.acento : theme.error }]}>
                   {buscandoUbicacion ? 'Obteniendo ubicación…' : coordenadas ? 'Ubicación obtenida' : 'Sin ubicación'}
                 </Text>
                 {!buscandoUbicacion && (
-                  <Text style={styles.ubicacionSub} numberOfLines={2}>
-                    {coordenadas ? direccion || `${coordenadas.lat.toFixed(5)}, ${coordenadas.lng.toFixed(5)}` : 'Activa el GPS y toca Actualizar'}
+                  <Text style={styles.ubicacionSub} numberOfLines={5}>
+                    {coordenadas ? direccion || (buscandoDireccion ? 'Buscando la dirección…' : 'No se encontró la calle. Puedes escribirla abajo.') : 'Activa el GPS y toca Actualizar'}
                   </Text>
                 )}
               </View>
@@ -262,7 +248,7 @@ export default function Registrar() {
               <View style={styles.fila}>
                 {opciones.map(([icono, texto, accion]) => (
                   <TouchableOpacity key={texto} accessibilityRole="button" style={styles.caja} activeOpacity={0.8} onPress={accion}>
-                    <MaterialCommunityIcons name={icono} size={32} color={theme.textoSecundario} />
+                    <MaterialCommunityIcons name={icono} size={30} color={theme.acento} />
                     <Text style={styles.cajaTexto}>{texto}</Text>
                   </TouchableOpacity>
                 ))}
@@ -290,7 +276,7 @@ export default function Registrar() {
 
           <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: masDetalles }} style={styles.mas} onPress={() => setMasDetalles((v) => !v)}>
             <Text style={styles.masTexto}>Cambiar hora o dirección</Text>
-            <MaterialCommunityIcons name={masDetalles ? 'chevron-up' : 'chevron-down'} size={22} color={isDark ? '#4ADE80' : theme.accionOscuro} />
+            <MaterialCommunityIcons name={masDetalles ? 'chevron-up' : 'chevron-down'} size={22} color={theme.acento} />
           </TouchableOpacity>
           {masDetalles && (
             <>
@@ -307,7 +293,7 @@ export default function Registrar() {
                 <TextInput
                   style={[styles.input, { minHeight: 50 }]}
                   value={direccion}
-                  onChangeText={setDireccion}
+                  onChangeText={(v) => { setDireccion(v); setDireccionEscrita(true); }}
                   placeholder="Corrige o completa la dirección"
                   placeholderTextColor={theme.textoSecundario}
                   maxLength={300}
@@ -344,27 +330,33 @@ export default function Registrar() {
           </View>
         </View>
       </Modal>
+
+      <Modal visible={!!salida} transparent animationType="fade" onRequestClose={() => setSalida(null)}>
+        <View style={styles.velo}>
+          <View style={styles.exito} accessibilityViewIsModal>
+            <Text accessibilityRole="header" style={styles.exitoTitulo}>{enviando ? 'Todavía se está enviando' : '¿Descartar este registro?'}</Text>
+            <Text style={styles.exitoTexto}>{enviando ? 'Espera un momento. Si sales y el envío falla, perderás lo que llenaste.' : 'No se envió a la central. Si sales, se pierde lo que llenaste.'}</Text>
+            <View style={{ alignSelf: 'stretch', gap: 10 }}>
+              <Boton texto={enviando ? 'Esperar' : 'Seguir llenando'} onPress={() => setSalida(null)} />
+              <Boton peligro texto={enviando ? 'Salir igual' : 'Sí, descartar'} onPress={() => { const accion = salida; setSalida(null); if (accion) navigation.dispatch(accion); }} />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
 
-const useStyles = (theme: ThemeColorsType, isDark: boolean) => {
-  const punteado = isDark ? 'rgba(74,222,128,0.3)' : 'rgba(21,128,61,0.3)';
-  const suave = isDark ? 'rgba(255,255,255,0.03)' : '#FAFBFA';
+const useStyles = (theme: ThemeColorsType) => {
   return StyleSheet.create({
-    header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: theme.borde },
-    headerIcono: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
-    headerTitulo: { fontSize: 19, lineHeight: 24, fontFamily: 'Outfit_700Bold', color: theme.texto },
-    headerSub: { fontSize: 13, fontFamily: 'Outfit_500Medium', color: theme.textoSecundario, marginTop: 1 },
     scroll: { padding: 16, gap: 14 },
     fila: { flexDirection: 'row', gap: 8 },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     chip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: theme.borde, backgroundColor: theme.fondoTarjeta },
     chipTexto: { fontSize: 14.5, fontFamily: 'Outfit_700Bold', color: theme.texto },
-    urgencia: { flex: 1, paddingHorizontal: 4, alignItems: 'center' },
 
     ubicacion: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-    ubicacionIcono: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: isDark ? 'rgba(22,163,74,0.15)' : '#E8F5EC' },
+    ubicacionIcono: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.acentoSuave },
     ubicacionTitulo: { fontSize: 16, fontFamily: 'Outfit_700Bold', color: theme.texto },
     ubicacionSub: { fontSize: 13, fontFamily: 'Outfit_500Medium', color: theme.textoSecundario, marginTop: 2 },
     actualizar: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: theme.borde },
@@ -375,19 +367,19 @@ const useStyles = (theme: ThemeColorsType, isDark: boolean) => {
     video: { backgroundColor: '#1E293B', alignItems: 'center', justifyContent: 'center' },
     quitar: {
       position: 'absolute', top: -6, right: -6, width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
-      backgroundColor: theme.primario, borderWidth: 2, borderColor: theme.fondoTarjeta,
+      backgroundColor: theme.error, borderWidth: 2, borderColor: theme.fondoTarjeta,
     },
     caja: {
       flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 18, borderRadius: 16,
-      borderWidth: 1.5, borderStyle: 'dashed', borderColor: punteado, backgroundColor: suave,
+      borderWidth: 1.5, borderStyle: 'dashed', borderColor: theme.acentoBorde, backgroundColor: theme.fondo,
     },
     cajaTexto: { marginTop: 6, fontSize: 15, fontFamily: 'Outfit_500Medium', color: theme.texto },
     cajaSub: { marginTop: 8, fontSize: 13, fontFamily: 'Outfit_500Medium', color: theme.textoSecundario, textAlign: 'center' },
-    input: { minHeight: 80, borderRadius: 14, borderWidth: 1, borderColor: theme.borde, backgroundColor: suave, padding: 14, fontSize: 15, fontFamily: 'Outfit_500Medium', color: theme.texto },
+    input: { minHeight: 80, borderRadius: 14, borderWidth: 1, borderColor: theme.borde, backgroundColor: theme.fondo, padding: 14, fontSize: 15, fontFamily: 'Outfit_500Medium', color: theme.texto },
     mas: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 44 },
-    masTexto: { fontSize: 14.5, fontFamily: 'Outfit_700Bold', color: isDark ? '#4ADE80' : theme.accionOscuro },
+    masTexto: { fontSize: 14.5, fontFamily: 'Outfit_700Bold', color: theme.acento },
 
-    pie: { paddingHorizontal: 16, paddingTop: 10, gap: 8, borderTopWidth: 1, borderTopColor: theme.borde, backgroundColor: theme.fondo },
+    pie: { paddingHorizontal: 16, paddingTop: 10, gap: 8, borderTopWidth: 1, borderTopColor: theme.borde, backgroundColor: theme.fondoTarjeta },
     falta: { textAlign: 'center', fontSize: 13, fontFamily: 'Outfit_500Medium', color: theme.textoSecundario },
     velo: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center' },
     exito: { width: '85%', maxWidth: 420, borderRadius: 28, padding: 28, alignItems: 'center', backgroundColor: theme.fondoTarjeta, elevation: 10 },

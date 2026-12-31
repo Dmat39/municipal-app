@@ -37,7 +37,7 @@ export default function Login() {
       <Boton texto="Crear o recuperar cuenta" secundario onPress={() => router.push('/activar')} />
       <TouchableOpacity accessibilityRole="link" onPress={() => Linking.openURL(`tel:${CENTRAL_TELEFONO_MARCADO}`)}>
         <Text style={[styles.ayuda, { color: theme.textoSecundario }]}>
-          ¿Primera vez, cambiaste de celular u olvidaste tu contraseña? Te enviamos un código a tu correo. ¿Problemas? Llama a la central:{'\n'}<Text style={{ color: theme.accion, fontFamily: 'Outfit_700Bold' }}>{CENTRAL_TELEFONO}</Text>
+          ¿Primera vez, cambiaste de celular u olvidaste tu contraseña? Te enviamos un código a tu correo. ¿Problemas? Llama a la central:{'\n'}<Text style={{ color: theme.acento, fontFamily: 'Outfit_700Bold' }}>{CENTRAL_TELEFONO}</Text>
         </Text>
       </TouchableOpacity>
     </PantallaCuenta>

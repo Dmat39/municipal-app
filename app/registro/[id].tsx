@@ -1,16 +1,18 @@
-import { useCallback, useState } from 'react';
-import { ActivityIndicator, Linking, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Linking, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Evidencias } from '../../components/Evidencias';
-import { EstadoPantalla } from '../../components/Pantalla';
+import { EstadoPantalla, ScreenHeader } from '../../components/Pantalla';
+import { Rombos } from '../../components/Portada';
 import { Boton, Seccion } from '../../components/ui';
 import { ESTADOS, legible, nombreCaso, SIN_CLASIFICAR } from '../../constants/casos';
 import { CATEGORIAS, colorCategoria, tarjetaDe } from '../../constants/categorias';
-import { ThemeColorsType } from '../../constants/colors';
+import { SOMBRA, ThemeColorsType } from '../../constants/colors';
 import { useTheme } from '../../contexts/ThemeContext';
 import { apiMiRegistro, mensajeError, RegistroDetalle } from '../../services/api';
+import { direccionDe } from '../../utils/direccion';
 import { volver } from '../../utils/volver';
 
 const REFRESCO_MS = 20_000;
@@ -30,7 +32,7 @@ function explicacion(r: RegistroDetalle) {
 export default function DetalleRegistro() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { theme, isDark } = useTheme();
-  const styles = useStyles(theme, isDark);
+  const styles = useStyles(theme);
   const insets = useSafeAreaInsets();
   const [r, setR] = useState<RegistroDetalle | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -51,6 +53,16 @@ export default function DetalleRegistro() {
     return () => clearInterval(reloj);
   }, [cargar]));
 
+  // Los registros que se enviaron sin dirección la buscan al abrirlos
+  const [direccion, setDireccion] = useState('');
+  const sinDireccion = !!r && !r.direccionAprox;
+  useEffect(() => {
+    if (!sinDireccion) return;
+    let vigente = true;
+    direccionDe(r.lat, r.lng).then((d) => { if (vigente) setDireccion(d); });
+    return () => { vigente = false; };
+  }, [sinDireccion, r?.lat, r?.lng]);
+
   const paleta = colorCategoria(r?.categoria ?? 'otros', isDark);
   const estado = r && ESTADOS[r.estado];
   const color = estado ? (isDark ? estado.oscuro : estado.claro) : theme.textoSecundario;
@@ -64,30 +76,23 @@ export default function DetalleRegistro() {
 
   return (
     <View style={styles.root}>
-      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Volver" style={{ padding: 2 }} onPress={volver} hitSlop={10}>
-          <MaterialCommunityIcons name="arrow-left" size={26} color={theme.texto} />
-        </TouchableOpacity>
-        {r && (
-          <View style={[styles.headerIcono, { backgroundColor: paleta.tinte }]}>
-            <MaterialCommunityIcons name={(tarjetaDe(r.subtipo)?.subtema.icono ?? 'clipboard-text-outline') as any} size={24} color={paleta.icono} />
-          </View>
-        )}
-        <View style={{ flex: 1 }}>
-          <Text style={styles.headerTitulo} numberOfLines={2}>{r ? nombreCaso(r.subtipo) : 'Detalle del registro'}</Text>
-          {r && <Text style={styles.sub}>{CATEGORIAS.find((c) => c.key === r.categoria)?.titulo} · N.º {r.id}</Text>}
-        </View>
-      </View>
+      <Rombos esquina="arriba" suave />
+      <ScreenHeader
+        titulo={r ? nombreCaso(r.subtipo) : 'Detalle del registro'}
+        sub={r ? `${CATEGORIAS.find((c) => c.key === r.categoria)?.titulo} · N.º ${r.id}` : undefined}
+        icono={r ? { nombre: tarjetaDe(r.subtipo)?.subtema.icono ?? 'clipboard-text-outline', color: paleta.icono, fondo: paleta.tinte } : undefined}
+        onVolver={volver}
+      />
 
       {!r || !pasos || !estado ? (
         error
           ? <EstadoPantalla tipo="error" icono="alert-circle-outline" titulo="No se pudo cargar" texto={error} accion={{ texto: 'Reintentar', icono: 'refresh', onPress: cargar }} />
-          : <View style={styles.centro}><ActivityIndicator size="large" color={theme.accion} /></View>
+          : <View style={styles.centro}><ActivityIndicator size="large" color={theme.acento} /></View>
       ) : (
         <ScrollView
           contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 28 }]}
           showsVerticalScrollIndicator={false}
-          refreshControl={<RefreshControl refreshing={refrescando} onRefresh={async () => { setRefrescando(true); await cargar(); setRefrescando(false); }} tintColor={theme.accion} colors={[theme.accion]} />}
+          refreshControl={<RefreshControl refreshing={refrescando} onRefresh={async () => { setRefrescando(true); await cargar(); setRefrescando(false); }} tintColor={theme.acento} colors={[theme.acento]} />}
         >
           {error && <Text style={styles.sub}>{error}</Text>}
 
@@ -135,7 +140,7 @@ export default function DetalleRegistro() {
 
           <Seccion icono="map-marker-outline" titulo="Ubicación">
             <View style={{ gap: 14 }}>
-              <Text selectable style={styles.texto}>{r.direccionAprox || `${r.lat.toFixed(5)}, ${r.lng.toFixed(5)}`}</Text>
+              <Text selectable style={styles.texto}>{r.direccionAprox || direccion || 'Punto marcado en el mapa'}</Text>
               <Boton secundario icono="map-search-outline" texto="Ver en el mapa" onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${r.lat},${r.lng}`).catch(() => {})} />
             </View>
           </Seccion>
@@ -146,8 +151,8 @@ export default function DetalleRegistro() {
 }
 
 function Dato({ etiqueta, valor }: { etiqueta: string; valor: string }) {
-  const { theme, isDark } = useTheme();
-  const styles = useStyles(theme, isDark);
+  const { theme } = useTheme();
+  const styles = useStyles(theme);
   return (
     <View>
       <Text style={styles.sub}>{etiqueta}</Text>
@@ -156,19 +161,16 @@ function Dato({ etiqueta, valor }: { etiqueta: string; valor: string }) {
   );
 }
 
-const useStyles = (theme: ThemeColorsType, isDark: boolean) => StyleSheet.create({
-  root: { flex: 1, backgroundColor: isDark ? theme.fondo : '#F6F7F9' },
+const useStyles = (theme: ThemeColorsType) => StyleSheet.create({
+  root: { flex: 1, backgroundColor: theme.fondo },
   centro: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: theme.borde, backgroundColor: theme.fondo },
-  headerIcono: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
-  headerTitulo: { fontSize: 19, lineHeight: 24, fontFamily: 'Outfit_700Bold', color: theme.texto },
   sub: { fontSize: 13, lineHeight: 18, fontFamily: 'Outfit_500Medium', color: theme.textoSecundario },
   scroll: { padding: 16, gap: 14 },
-  estado: { borderWidth: 1.5, borderRadius: 20, padding: 16, gap: 8, backgroundColor: theme.fondoTarjeta },
+  estado: { borderWidth: 1.5, borderRadius: 20, padding: 16, gap: 8, backgroundColor: theme.fondoTarjeta, ...SOMBRA },
   badge: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   punto: { width: 10, height: 10, borderRadius: 5 },
   badgeTexto: { fontSize: 18, fontFamily: 'Outfit_700Bold' },
-  codigo: { fontSize: 24, fontFamily: 'Outfit_900Black', color: isDark ? '#4ADE80' : theme.accionOscuro },
+  codigo: { fontSize: 24, fontFamily: 'Outfit_900Black', color: theme.acento },
   texto: { fontSize: 15, lineHeight: 21, fontFamily: 'Outfit_500Medium', color: theme.texto },
   negrita: { fontFamily: 'Outfit_700Bold' },
   pasos: { marginTop: 8, paddingTop: 14, borderTopWidth: 1, borderTopColor: theme.borde },

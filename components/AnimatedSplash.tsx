@@ -1,9 +1,8 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Animated, StyleSheet, Image, Dimensions } from 'react-native';
+import { View, Animated, StyleSheet, Image } from 'react-native';
 import { useTheme } from '../contexts/ThemeContext';
+import { Rombos } from './Portada';
 
-const { width } = Dimensions.get('window');
-const DECO_SIZE = Math.round(width * 0.45);
 
 interface Props {
   onAnimationComplete: () => void;
@@ -51,16 +50,8 @@ export function AnimatedSplash({ onAnimationComplete }: Props) {
 
   return (
     <View style={styles.container}>
-      <Image
-        source={require('../assets/fondo_sjl_top.png')}
-        style={[styles.decoTop, { width: DECO_SIZE, height: DECO_SIZE }]}
-        resizeMode="contain"
-      />
-      <Image
-        source={require('../assets/fondo_sjl_bottom.png')}
-        style={[styles.decoBottom, { width: DECO_SIZE, height: DECO_SIZE }]}
-        resizeMode="contain"
-      />
+      <Rombos esquina="arriba" />
+      <Rombos esquina="abajo" />
       <Animated.View style={{ opacity: opacityAnim, transform: [{ scale: scaleAnim }], alignItems: 'center' }}>
         <Image source={isDark ? require('../assets/logo_dark.webp') : require('../assets/logo.webp')} style={styles.logo} resizeMode="contain" />
         <Animated.Text style={styles.titulo}>SJL Municipal</Animated.Text>
@@ -78,8 +69,6 @@ const useStyles = (theme: any) => StyleSheet.create({
     justifyContent: 'center',
     zIndex: 9999,
   },
-  decoTop: { position: 'absolute', top: 0, left: 0, opacity: 0.8 },
-  decoBottom: { position: 'absolute', bottom: 0, right: 0, opacity: 0.8 },
   logo: { width: 280, height: 90, marginBottom: 24 },
   titulo: {
     fontSize: 22,

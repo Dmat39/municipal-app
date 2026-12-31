@@ -28,7 +28,7 @@ export function PorEnviar() {
           <Text style={[styles.titulo, { color: theme.texto }]}>{pendientes.length === 1 ? '1 registro por enviar' : `${pendientes.length} registros por enviar`}</Text>
           <Text style={[styles.sub, { color: theme.textoSecundario }]}>{enviando ? 'Enviando…' : hayPorEnviar ? 'Están en tu celular. Se envían solos al volver la señal.' : 'La central no los aceptó. Revisa el motivo.'}</Text>
         </View>
-        {hayPorEnviar && !enviando && enlace('Enviar ahora', isDark ? '#4ADE80' : theme.accionOscuro, enviarAhora)}
+        {hayPorEnviar && !enviando && enlace('Enviar ahora', theme.acento, enviarAhora)}
       </View>
       {pendientes.map((p) => (
         <View key={p.envioId} style={[styles.item, { borderTopColor: theme.borde }]}>
@@ -45,7 +45,7 @@ export function PorEnviar() {
                   </>
                 ) : (
                   <>
-                    {enlace('Reintentar', isDark ? '#4ADE80' : theme.accionOscuro, () => reintentar(p.envioId))}
+                    {enlace('Reintentar', theme.acento, () => reintentar(p.envioId))}
                     {enlace('Borrar', theme.error, () => setPorBorrar(p.envioId))}
                   </>
                 )}

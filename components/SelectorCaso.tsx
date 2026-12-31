@@ -16,8 +16,7 @@ export function SelectorCaso({ visible, onElegir, onCerrar }: {
   onElegir: (caso: Caso) => void;
   onCerrar: () => void;
 }) {
-  const { theme, isDark } = useTheme();
-  const verde = isDark ? '#4ADE80' : theme.accionOscuro;
+  const { theme } = useTheme();
   const [catalogo, setCatalogo] = useState<TipoCaso[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busqueda, setBusqueda] = useState('');
@@ -51,16 +50,16 @@ export function SelectorCaso({ visible, onElegir, onCerrar }: {
             <MaterialCommunityIcons name="arrow-left" size={26} color={theme.texto} />
           </TouchableOpacity>
           <TextInput
-            style={[styles.buscador, { color: theme.texto, backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : '#F1F3F5' }]}
+            style={[styles.buscador, { color: theme.texto, borderColor: theme.borde, backgroundColor: theme.fondoTarjeta }]}
             value={busqueda}
             onChangeText={setBusqueda}
             placeholder="Buscar: robo, ruidos, poste…"
             placeholderTextColor={theme.textoSecundario}
           />
         </View>
-        <TouchableOpacity style={[styles.fila, styles.nose, { borderBottomColor: theme.borde, backgroundColor: isDark ? 'rgba(22,163,74,0.08)' : '#F0F7F2' }]} onPress={() => elegir(SIN_CLASIFICAR)}>
-          <MaterialCommunityIcons name="help-circle-outline" size={24} color={verde} />
-          <Text style={[styles.subtipo, { color: verde, fontFamily: 'Outfit_700Bold' }]}>No estoy seguro, que lo clasifique la central</Text>
+        <TouchableOpacity style={[styles.fila, styles.nose, { borderBottomColor: theme.borde, backgroundColor: theme.acentoSuave }]} onPress={() => elegir(SIN_CLASIFICAR)}>
+          <MaterialCommunityIcons name="help-circle-outline" size={24} color={theme.acento} />
+          <Text style={[styles.subtipo, { color: theme.acento, fontFamily: 'Outfit_700Bold' }]}>No estoy seguro, que lo clasifique la central</Text>
         </TouchableOpacity>
         {error ? (
           <EstadoPantalla tipo="error" icono="wifi-off" titulo="No se pudo cargar la lista" texto={error} accion={{ texto: 'Reintentar', icono: 'refresh', onPress: cargar }} />
@@ -72,7 +71,7 @@ export function SelectorCaso({ visible, onElegir, onCerrar }: {
             stickySectionHeadersEnabled
             ListEmptyComponent={<Text style={[styles.vacio, { color: theme.textoSecundario }]}>{catalogo ? 'Ningún caso coincide con tu búsqueda' : 'Cargando lista…'}</Text>}
             renderSectionHeader={({ section }) => (
-              <Text style={[styles.tipo, { color: verde, backgroundColor: theme.fondo }]}>{legible(section.title)}</Text>
+              <Text style={[styles.tipo, { color: theme.acento, backgroundColor: theme.fondo }]}>{legible(section.title)}</Text>
             )}
             renderItem={({ item, section }) => (
               <TouchableOpacity style={[styles.fila, { borderBottomColor: theme.borde }]} onPress={() => elegir({ tipo: section.title, subtipo: item })}>
@@ -88,7 +87,7 @@ export function SelectorCaso({ visible, onElegir, onCerrar }: {
 
 const styles = StyleSheet.create({
   barra: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1 },
-  buscador: { flex: 1, minWidth: 0, height: 46, borderRadius: 14, paddingHorizontal: 14, fontSize: 15.5, fontFamily: 'Outfit_500Medium' },
+  buscador: { flex: 1, minWidth: 0, height: 46, borderRadius: 14, borderWidth: 1, paddingHorizontal: 14, fontSize: 15.5, fontFamily: 'Outfit_500Medium' },
   tipo: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 6, fontSize: 13, fontFamily: 'Outfit_700Bold' },
   fila: { paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth },
   nose: { flexDirection: 'row', alignItems: 'center', gap: 10 },
