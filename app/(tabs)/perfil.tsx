@@ -1,5 +1,6 @@
-import type { ComponentProps } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, type ComponentProps } from 'react';
+import { AppState, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ScreenHeader } from '../../components/Pantalla';
@@ -14,7 +15,12 @@ export default function Perfil() {
   const { theme, isDark } = useTheme();
   const styles = useStyles(theme, isDark);
   const insets = useSafeAreaInsets();
-  const { sesion, salir } = useAuth();
+  const { sesion, salir, actualizar } = useAuth();
+  useFocusEffect(useCallback(() => {
+    actualizar();
+    const reloj = setInterval(() => { if (AppState.currentState === 'active') actualizar(); }, 15_000);
+    return () => clearInterval(reloj);
+  }, [actualizar]));
   if (!sesion) return null;
   const u = sesion.usuario;
   const verde = isDark ? '#4ADE80' : theme.accionOscuro;

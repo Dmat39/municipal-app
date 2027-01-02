@@ -16,6 +16,8 @@ interface Auth {
   activar: (dni: string, codigo: string, password: string) => Promise<void>;
   cambiarPassword: (nueva: string) => Promise<void>;
   salir: (aviso?: string) => Promise<void>;
+  /** Trae de nuevo sus datos de Gestionate */
+  actualizar: () => Promise<void>;
 }
 
 const PRESENCIA_MS = 60_000;
@@ -51,19 +53,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Al abrir la app, al volver a ella y cada minuto: si perdió el acceso, se cierra
   const token = sesion?.token;
+  const actualizar = useCallback(async () => {
+    if (!token) return;
+    try {
+      const { id, nombres, apellidos, dni, telefono, cargo, area } = await apiPerfil();
+      const guardada = await obtenerSesion<Trabajador>();
+      if (guardada?.token !== token) return;
+      await poner({ ...guardada, usuario: { id, nombres, apellidos, dni, telefono, cargo, area } });
+    } catch (e) {
+      // Sin señal se conserva
+      if (sesionInvalida(e) && (await obtenerSesion())?.token === token) await salir(mensajeError(e));
+    }
+  }, [token, poner, salir]);
+
   useEffect(() => {
     if (!token) return;
-    const revisar = async () => {
-      try {
-        const { id, nombres, apellidos, dni, telefono, cargo, area } = await apiPerfil();
-        const guardada = await obtenerSesion<Trabajador>();
-        if (guardada?.token !== token) return;
-        await poner({ ...guardada, usuario: { id, nombres, apellidos, dni, telefono, cargo, area } });
-      } catch (e) {
-        // Sin señal se conserva
-        if (sesionInvalida(e) && (await obtenerSesion())?.token === token) await salir(mensajeError(e));
-      }
-    };
     const avisar = async () => {
       if (AppState.currentState !== 'active') return;
       try {
@@ -72,12 +76,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (sesionInvalida(e) && (await obtenerSesion())?.token === token) await salir(mensajeError(e));
       }
     };
-    revisar();
+    actualizar();
     avisar();
     const reloj = setInterval(avisar, PRESENCIA_MS);
-    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') { revisar(); avisar(); } });
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') { actualizar(); avisar(); } });
     return () => { clearInterval(reloj); sub.remove(); };
-  }, [token, poner, salir]);
+  }, [token, actualizar, salir]);
 
   return (
     <Contexto.Provider
@@ -85,6 +89,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         sesion,
         aviso,
         salir,
+        actualizar,
         login: async (dni, password) => abrir(await apiLogin(dni, password)),
         activar: async (dni, codigo, password) => abrir(await apiActivar(dni, codigo, password)),
         cambiarPassword: async (nueva) => {

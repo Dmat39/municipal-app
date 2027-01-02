@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
 import { Aviso, Boton, Campo, PantallaCuenta } from '../components/ui';
 import { CENTRAL_TELEFONO } from '../constants/config';
 import { useAuth } from '../hooks/useAuth';
@@ -8,6 +9,8 @@ import { volver } from '../utils/volver';
 
 /** dni → correo (confirma adónde llegará) → codigo; o correo → nuevo → espera, si ese correo ya no es suyo. */
 type Paso = 'dni' | 'correo' | 'nuevo' | 'espera' | 'codigo';
+
+const REVISAR_CORREO_MS = 15_000;
 
 /** ABCD-2345: la raya sale sola al escribir la quinta letra, y así también se puede borrar. */
 const conRaya = (texto: string) => {
@@ -28,6 +31,19 @@ export default function Activar() {
   const [repetida, setRepetida] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [cargando, setCargando] = useState<'correo' | 'activar' | null>(null);
+
+  // Mientras ve su correo, y al volver a la app: si lo cambiaron en Gestionate, aparece solo
+  useEffect(() => {
+    if (paso !== 'correo') return;
+    let vigente = true;
+    const revisar = () => {
+      if (AppState.currentState !== 'active') return;
+      apiConsultarCorreo(dni).then((r) => { if (vigente) setRegistrado(r); }, () => {}); // sin señal se queda el que ya ve
+    };
+    const reloj = setInterval(revisar, REVISAR_CORREO_MS);
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') revisar(); });
+    return () => { vigente = false; clearInterval(reloj); sub.remove(); };
+  }, [paso, dni]);
 
   const ir = (p: Paso) => {
     setError(null);
